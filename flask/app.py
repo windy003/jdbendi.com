@@ -637,6 +637,9 @@ VISITOR_PERIODS = {
     '30d': 30 * 24 * 60 * 60 * 1000,
 }
 
+# 访客列表排序：recent = 按最近访问时间倒序，visits = 按访问次数从多到少
+VISITOR_SORTS = ('recent', 'visits')
+
 def _get_ip2region_searchers():
     """懒加载 ip2region xdb（整库读入内存，查询无磁盘 IO，多线程安全）。"""
     global _ip2region_loaded
@@ -1779,6 +1782,7 @@ def get_stats():
 
 # API：获取最近 24 小时 / 30 天独立访客列表（仅管理员）
 # 支持 period=24h|30d，scope=global|nationwide|zhejiang|hangzhou，
+# sort=recent|visits（最近访问倒序 / 访问次数从多到少），
 # 按 ip2region 归属地把 IP 分成 全球（全部 IP）/ 全国（仅中国境内）/
 # 浙江省 / 杭州市，境外及无法识别的 IP 只在全球口径中统计
 @app.route('/api/admin/visitors/recent', methods=['GET'])
@@ -1791,6 +1795,10 @@ def get_recent_visitors():
     period = request.args.get('period', '24h')
     if period not in VISITOR_PERIODS:
         period = '24h'
+
+    sort = request.args.get('sort', 'recent')
+    if sort not in VISITOR_SORTS:
+        sort = 'recent'
 
     conn = get_db()
     cursor = conn.cursor()
@@ -1817,6 +1825,10 @@ def get_recent_visitors():
     rows = [dict(row) for row in cursor.fetchall()]
     conn.close()
 
+    # SQL 默认按最近访问倒序；按访问次数排序在 Python 里做，次数相同再按最近访问
+    if sort == 'visits':
+        rows.sort(key=lambda r: (-r['visit_count'], -r['last_visit']))
+
     counts = {name: 0 for name in VISITOR_SCOPES}
     matched = []
     for row in rows:
@@ -1835,6 +1847,7 @@ def get_recent_visitors():
         'success': True,
         'scope': scope,
         'period': period,
+        'sort': sort,
         'data': visitors,
         'counts': counts,
         'ip_region_available': ip2region_available()

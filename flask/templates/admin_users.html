@@ -276,6 +276,44 @@
             background: rgba(255, 255, 255, 0.25);
         }
 
+        .modal-sort-bar {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 10px 20px;
+            border-bottom: 1px solid #eee;
+            background: #fafbff;
+            font-size: 13px;
+            color: #666;
+        }
+
+        .sort-label {
+            color: #888;
+        }
+
+        .modal-sort-btn {
+            padding: 4px 12px;
+            border: 1px solid #d4d7f5;
+            background: #fff;
+            color: #444;
+            border-radius: 12px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .modal-sort-btn:hover {
+            background: #e8eaf6;
+        }
+
+        .modal-sort-btn.active {
+            background: #667eea;
+            border-color: #667eea;
+            color: #fff;
+            font-weight: 600;
+        }
+
         .visitor-region {
             display: flex;
             align-items: center;
@@ -495,6 +533,11 @@
                     全球 <span class="scope-count" data-count-scope="global">0</span>
                 </button>
             </div>
+            <div class="modal-sort-bar">
+                <span class="sort-label">排序：</span>
+                <button type="button" class="modal-sort-btn active" data-sort="recent" onclick="setVisitorSort('recent')">最近访问</button>
+                <button type="button" class="modal-sort-btn" data-sort="visits" onclick="setVisitorSort('visits')">访问次数（多→少）</button>
+            </div>
             <div class="modal-body" id="visitorsList">加载中...</div>
         </div>
     </div>
@@ -515,6 +558,8 @@
         let visitorScope = 'nationwide';
         // 当前弹窗展示的时间段：24h / 30d
         let visitorPeriod = '24h';
+        // 访客列表排序：recent = 最近访问，visits = 访问次数从多到少
+        let visitorSort = 'recent';
         // 各时间段的地区统计，结构：{ '24h': { scope: count }, '30d': { scope: count } }
         let visitorCounts = {
             '24h': { global: 0, nationwide: 0, zhejiang: 0, hangzhou: 0 },
@@ -732,11 +777,27 @@
             }
         }
 
+        // 同步排序按钮的选中态
+        function applyVisitorSortUI() {
+            document.querySelectorAll('.modal-sort-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.sort === visitorSort);
+            });
+        }
+
+        // 切换排序：最近访问 / 访问次数（多→少）
+        function setVisitorSort(sort) {
+            if (sort !== 'recent' && sort !== 'visits') return;
+            visitorSort = sort;
+            applyVisitorSortUI();
+            loadVisitors();
+        }
+
         // 打开独立访客弹窗，period 为 24h / 30d
         function openVisitorsModal(period) {
             visitorPeriod = VISITOR_PERIOD_NAMES[period] ? period : '24h';
             document.getElementById('visitorsModal').classList.add('open');
             applyVisitorScopeUI();
+            applyVisitorSortUI();
             renderVisitorScopeCounts();
             updateVisitorCardValue();
             loadVisitors();
@@ -749,13 +810,14 @@
         async function loadVisitors() {
             const listEl = document.getElementById('visitorsList');
             const titleEl = document.getElementById('visitorsModalTitle');
-            // 固定本次请求的时间段，避免切换后旧响应覆盖新数据
+            // 固定本次请求的时间段 / 排序，避免切换后旧响应覆盖新数据
             const period = visitorPeriod;
+            const sort = visitorSort;
             const periodName = VISITOR_PERIOD_NAMES[period];
             titleEl.textContent = `🌐 ${periodName}独立IP · ${VISITOR_SCOPE_NAMES[visitorScope]}`;
             listEl.innerHTML = '加载中...';
             try {
-                const response = await fetch(`/api/admin/visitors/recent?scope=${encodeURIComponent(visitorScope)}&period=${encodeURIComponent(period)}`);
+                const response = await fetch(`/api/admin/visitors/recent?scope=${encodeURIComponent(visitorScope)}&period=${encodeURIComponent(period)}&sort=${encodeURIComponent(sort)}`);
                 const result = await response.json();
 
                 if (!result.success) {
@@ -763,9 +825,10 @@
                     return;
                 }
 
-                // 快速连续切换地区 / 时间段时，丢弃已过期的响应
+                // 快速连续切换地区 / 时间段 / 排序时，丢弃已过期的响应
                 if ((result.scope && result.scope !== visitorScope) ||
-                    (result.period && result.period !== period)) {
+                    (result.period && result.period !== period) ||
+                    (result.sort && result.sort !== sort)) {
                     return;
                 }
 
