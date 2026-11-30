@@ -614,7 +614,7 @@ def get_client_ip():
 
 # ========== IP 归属地（ip2region 离线库） ==========
 # 用官方 Python 绑定 + data/ 下的 xdb 数据文件在本地查询归属地，
-# 仅用于把 24 小时独立 IP 拆分成 杭州市 / 浙江省 / 全国 / 全球 四个口径
+# 仅用于把 24 小时 / 30 天独立 IP 各拆分成 杭州市 / 浙江省 / 全国 / 全球 四个口径
 # （全国只统计中国境内 IP，全球统计所有独立 IP，包含境外及无法识别归属地的 IP）。
 # 后台“查看归属地”按钮仍然走 /api/admin/ip-geo（ip-api.com），两条路径互不影响。
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -630,6 +630,12 @@ _ip2region_lock = threading.Lock()
 
 # 24 小时独立 IP 的四个统计口径（顺序仅用于后端校验，前端按需排列）
 VISITOR_SCOPES = ('global', 'nationwide', 'zhejiang', 'hangzhou')
+
+# 独立 IP 统计的时间窗口（毫秒）：24 小时 / 30 天
+VISITOR_PERIODS = {
+    '24h': 24 * 60 * 60 * 1000,
+    '30d': 30 * 24 * 60 * 60 * 1000,
+}
 
 def _get_ip2region_searchers():
     """懒加载 ip2region xdb（整库读入内存，查询无磁盘 IO，多线程安全）。"""
@@ -1743,6 +1749,15 @@ def get_stats():
     today_ips = [row['ip'] for row in cursor.fetchall()]
     visitor_counts_24h = count_visitors_by_scope(today_ips)
 
+    # 30 天独立 IP 按地区拆分
+    month_timestamp = int(time.time() * 1000) - VISITOR_PERIODS['30d']
+    cursor.execute(
+        "SELECT DISTINCT ip FROM visits WHERE timestamp > ? AND ip IS NOT NULL AND ip != ''",
+        (month_timestamp,)
+    )
+    month_ips = [row['ip'] for row in cursor.fetchall()]
+    visitor_counts_30d = count_visitors_by_scope(month_ips)
+
     conn.close()
 
     stats = {
@@ -1756,15 +1771,16 @@ def get_stats():
         'visits_today': visits_today,
         'unique_visitors_today': unique_visitors_today,
         'visitor_counts_24h': visitor_counts_24h,
+        'visitor_counts_30d': visitor_counts_30d,
         'ip_region_available': ip2region_available()
     }
 
     return jsonify({'success': True, 'data': stats})
 
-# API：获取最近 24 小时独立访客列表（仅管理员）
-# 支持 scope=global|nationwide|zhejiang|hangzhou，按 ip2region 归属地把 IP 分成
-# 全球（全部 IP）/ 全国（仅中国境内）/ 浙江省 / 杭州市，境外及无法识别的 IP
-# 只在全球口径中统计
+# API：获取最近 24 小时 / 30 天独立访客列表（仅管理员）
+# 支持 period=24h|30d，scope=global|nationwide|zhejiang|hangzhou，
+# 按 ip2region 归属地把 IP 分成 全球（全部 IP）/ 全国（仅中国境内）/
+# 浙江省 / 杭州市，境外及无法识别的 IP 只在全球口径中统计
 @app.route('/api/admin/visitors/recent', methods=['GET'])
 @admin_required
 def get_recent_visitors():
@@ -1772,10 +1788,14 @@ def get_recent_visitors():
     if scope not in VISITOR_SCOPES:
         scope = 'nationwide'
 
+    period = request.args.get('period', '24h')
+    if period not in VISITOR_PERIODS:
+        period = '24h'
+
     conn = get_db()
     cursor = conn.cursor()
 
-    since = int(time.time() * 1000) - 24 * 60 * 60 * 1000
+    since = int(time.time() * 1000) - VISITOR_PERIODS[period]
     # 不在 SQL 里 LIMIT：先按地区筛选，再对结果截取 500 条，避免筛掉目标地区的访客
     cursor.execute('''
         SELECT
@@ -1814,6 +1834,7 @@ def get_recent_visitors():
     return jsonify({
         'success': True,
         'scope': scope,
+        'period': period,
         'data': visitors,
         'counts': counts,
         'ip_region_available': ip2region_available()

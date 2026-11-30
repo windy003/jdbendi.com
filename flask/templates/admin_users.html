@@ -442,9 +442,19 @@
                     <div class="stat-value">-</div>
                     <div class="stat-label">今日访问量</div>
                 </div>
-                <div class="stat-card clickable" onclick="openVisitorsModal()">
+                <div class="stat-card clickable" onclick="openVisitorsModal('24h')">
                     <div class="stat-value" id="uniqueVisitorsTodayValue">-</div>
                     <div class="stat-label">24小时独立IP</div>
+                    <div class="stat-scope-switch" onclick="event.stopPropagation()">
+                        <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市</button>
+                        <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省</button>
+                        <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国</button>
+                        <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球</button>
+                    </div>
+                </div>
+                <div class="stat-card clickable" onclick="openVisitorsModal('30d')">
+                    <div class="stat-value" id="uniqueVisitors30dValue">-</div>
+                    <div class="stat-label">30天独立IP</div>
                     <div class="stat-scope-switch" onclick="event.stopPropagation()">
                         <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市</button>
                         <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省</button>
@@ -501,10 +511,17 @@
 
     <script>
         let currentUser = null;
-        // 24 小时独立 IP 的地区口径：默认全国
+        // 独立 IP 的地区口径：默认全国（24 小时 / 30 天共用）
         let visitorScope = 'nationwide';
-        let visitorCounts24h = { global: 0, nationwide: 0, zhejiang: 0, hangzhou: 0 };
+        // 当前弹窗展示的时间段：24h / 30d
+        let visitorPeriod = '24h';
+        // 各时间段的地区统计，结构：{ '24h': { scope: count }, '30d': { scope: count } }
+        let visitorCounts = {
+            '24h': { global: 0, nationwide: 0, zhejiang: 0, hangzhou: 0 },
+            '30d': { global: 0, nationwide: 0, zhejiang: 0, hangzhou: 0 }
+        };
         const VISITOR_SCOPE_NAMES = { global: '全球', nationwide: '全国', zhejiang: '浙江省', hangzhou: '杭州市' };
+        const VISITOR_PERIOD_NAMES = { '24h': '24小时', '30d': '30天' };
 
         // 检查登录和权限
         checkPermission();
@@ -537,7 +554,13 @@
                 if (result.success) {
                     const stats = result.data;
                     // 全国口径只算中国境内 IP，不再回退到“全部 IP”的旧字段
-                    visitorCounts24h = stats.visitor_counts_24h || {
+                    visitorCounts['24h'] = stats.visitor_counts_24h || {
+                        global: 0,
+                        nationwide: 0,
+                        zhejiang: 0,
+                        hangzhou: 0
+                    };
+                    visitorCounts['30d'] = stats.visitor_counts_30d || {
                         global: 0,
                         nationwide: 0,
                         zhejiang: 0,
@@ -572,9 +595,19 @@
                             <div class="stat-value">${stats.visits_today}</div>
                             <div class="stat-label">今日访问量</div>
                         </div>
-                        <div class="stat-card clickable" onclick="openVisitorsModal()">
-                            <div class="stat-value" id="uniqueVisitorsTodayValue">${visitorCounts24h[visitorScope] ?? 0}</div>
+                        <div class="stat-card clickable" onclick="openVisitorsModal('24h')">
+                            <div class="stat-value" id="uniqueVisitorsTodayValue">${visitorCounts['24h'][visitorScope] ?? 0}</div>
                             <div class="stat-label">24小时独立IP</div>
+                            <div class="stat-scope-switch" onclick="event.stopPropagation()">
+                                <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市</button>
+                                <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省</button>
+                                <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国</button>
+                                <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球</button>
+                            </div>
+                        </div>
+                        <div class="stat-card clickable" onclick="openVisitorsModal('30d')">
+                            <div class="stat-value" id="uniqueVisitors30dValue">${visitorCounts['30d'][visitorScope] ?? 0}</div>
+                            <div class="stat-label">30天独立IP</div>
                             <div class="stat-scope-switch" onclick="event.stopPropagation()">
                                 <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市</button>
                                 <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省</button>
@@ -656,11 +689,20 @@
             return div.innerHTML;
         }
 
-        // 更新卡片上的 24 小时独立 IP 数值
+        // 当前时间段（24h / 30d）的地区统计；访客弹窗和地区按钮上的数量都用它
+        function currentVisitorCounts() {
+            return visitorCounts[visitorPeriod] || {};
+        }
+
+        // 更新卡片上的 24 小时 / 30 天独立 IP 数值
         function updateVisitorCardValue() {
-            const valueEl = document.getElementById('uniqueVisitorsTodayValue');
-            if (valueEl) {
-                valueEl.textContent = visitorCounts24h[visitorScope] ?? 0;
+            const todayEl = document.getElementById('uniqueVisitorsTodayValue');
+            if (todayEl) {
+                todayEl.textContent = visitorCounts['24h'][visitorScope] ?? 0;
+            }
+            const monthEl = document.getElementById('uniqueVisitors30dValue');
+            if (monthEl) {
+                monthEl.textContent = visitorCounts['30d'][visitorScope] ?? 0;
             }
         }
 
@@ -671,10 +713,11 @@
             });
         }
 
-        // 同步弹窗地区按钮上的数量
+        // 同步弹窗地区按钮上的数量（跟随弹窗当前时间段）
         function renderVisitorScopeCounts() {
+            const counts = currentVisitorCounts();
             document.querySelectorAll('[data-count-scope]').forEach(el => {
-                el.textContent = visitorCounts24h[el.dataset.countScope] ?? 0;
+                el.textContent = counts[el.dataset.countScope] ?? 0;
             });
         }
 
@@ -689,8 +732,9 @@
             }
         }
 
-        // 打开 24 小时独立访客弹窗
-        function openVisitorsModal() {
+        // 打开独立访客弹窗，period 为 24h / 30d
+        function openVisitorsModal(period) {
+            visitorPeriod = VISITOR_PERIOD_NAMES[period] ? period : '24h';
             document.getElementById('visitorsModal').classList.add('open');
             applyVisitorScopeUI();
             renderVisitorScopeCounts();
@@ -705,10 +749,13 @@
         async function loadVisitors() {
             const listEl = document.getElementById('visitorsList');
             const titleEl = document.getElementById('visitorsModalTitle');
-            titleEl.textContent = `🌐 24小时独立IP · ${VISITOR_SCOPE_NAMES[visitorScope]}`;
+            // 固定本次请求的时间段，避免切换后旧响应覆盖新数据
+            const period = visitorPeriod;
+            const periodName = VISITOR_PERIOD_NAMES[period];
+            titleEl.textContent = `🌐 ${periodName}独立IP · ${VISITOR_SCOPE_NAMES[visitorScope]}`;
             listEl.innerHTML = '加载中...';
             try {
-                const response = await fetch(`/api/admin/visitors/recent?scope=${encodeURIComponent(visitorScope)}`);
+                const response = await fetch(`/api/admin/visitors/recent?scope=${encodeURIComponent(visitorScope)}&period=${encodeURIComponent(period)}`);
                 const result = await response.json();
 
                 if (!result.success) {
@@ -716,25 +763,27 @@
                     return;
                 }
 
-                // 快速连续切换地区时，丢弃已过期的响应
-                if (result.scope && result.scope !== visitorScope) {
+                // 快速连续切换地区 / 时间段时，丢弃已过期的响应
+                if ((result.scope && result.scope !== visitorScope) ||
+                    (result.period && result.period !== period)) {
                     return;
                 }
 
                 if (result.counts) {
-                    visitorCounts24h = result.counts;
+                    visitorCounts[period] = result.counts;
                     updateVisitorCardValue();
                     renderVisitorScopeCounts();
                 }
-                renderVisitors(result.data, result.ip_region_available);
+                renderVisitors(result.data, result.ip_region_available, period);
             } catch (error) {
                 listEl.innerHTML = '<div class="empty-state">加载失败，请检查网络连接</div>';
             }
         }
 
-        function renderVisitors(visitors, regionAvailable) {
+        function renderVisitors(visitors, regionAvailable, period = visitorPeriod) {
             const listEl = document.getElementById('visitorsList');
             const scopeName = VISITOR_SCOPE_NAMES[visitorScope];
+            const periodText = `最近${VISITOR_PERIOD_NAMES[period]}`;
             // 全球口径不依赖归属地离线库，库未加载时仍可正常统计
             const notice = regionAvailable === false && visitorScope !== 'global'
                 ? '<div class="empty-state" style="color:#c62828;padding:10px;">IP 归属地离线库未加载，暂时无法按地区筛选</div>'
@@ -742,10 +791,10 @@
 
             if (visitors.length === 0) {
                 const emptyText = visitorScope === 'global'
-                    ? '最近 24 小时暂无访客'
+                    ? `${periodText}暂无访客`
                     : visitorScope === 'nationwide'
-                        ? '最近 24 小时暂无境内访客'
-                        : `最近 24 小时暂无${scopeName}访客`;
+                        ? `${periodText}暂无境内访客`
+                        : `${periodText}暂无${scopeName}访客`;
                 listEl.innerHTML = notice + `<div class="empty-state">${emptyText}</div>`;
                 return;
             }
