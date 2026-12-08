@@ -333,6 +333,28 @@
         .category-广告\/推广 { background: #9C27B0; }
         .category-生活片段分享 { background: #00897B; }
 
+        .post-author {
+            font-size: 13px;
+            color: #888;
+            margin-top: 6px;
+        }
+
+        .post-author span {
+            color: #667eea;
+            font-weight: 600;
+        }
+
+        .visibility-select {
+            font-size: 12px;
+            font-weight: 600;
+            border-radius: 6px;
+            padding: 5px 6px;
+            cursor: pointer;
+        }
+
+        .visibility-select.public { color: #2e7d32; border: 1px solid #2e7d32; background: #fff; }
+        .visibility-select.private { color: #e67e22; border: 1px solid #e67e22; background: #fff; }
+
         .post-content {
             color: #333;
             line-height: 1.6;
@@ -1326,12 +1348,15 @@
 
             postsSection.innerHTML = posts
                 .sort((a, b) => (b.updated_at || b.timestamp) - (a.updated_at || a.timestamp))
-                .map((post) => `
+                .map((post) => {
+                    const isOwn = currentUser && post.user_id === currentUser.id;
+                    return `
                     <div class="post-card">
                         <div class="post-header">
                             <h3 class="post-title">${escapeHtml(post.title)}</h3>
                             <span class="post-category category-${post.category}">${post.category}</span>
                         </div>
+                        <div class="post-author">发布者：<span>${escapeHtml(post.author || '匿名')}</span>${isOwn ? '（我）' : ''}</div>
                         <div class="post-content">${escapeHtml(post.content)}</div>
                         ${post.price ? `<div class="post-price">💰 ${escapeHtml(post.price)}</div>` : ''}
                         ${post.images && post.images.length > 0 ? `
@@ -1350,12 +1375,19 @@
                                 <div class="post-time">${postTimeLabel(post)}</div>
                             </div>
                             <div class="post-actions">
-                                <button class="edit-btn" onclick="editPost(${post.id})">编辑</button>
+                                ${isOwn ? `
+                                    <select class="visibility-select ${post.is_public ? 'public' : 'private'}" onchange="toggleVisibility(${post.id}, this.value)">
+                                        <option value="1" ${post.is_public ? 'selected' : ''}>🌐所有人可见</option>
+                                        <option value="0" ${!post.is_public ? 'selected' : ''}>🔒仅自己可见</option>
+                                    </select>
+                                    <button class="edit-btn" onclick="editPost(${post.id})">编辑</button>
+                                ` : ''}
                                 <button class="delete-btn" onclick="deletePost(${post.id})">删除</button>
                             </div>
                         </div>
                     </div>
-                `).join('');
+                `;
+                }).join('');
         }
 
         function escapeHtml(text) {
@@ -1382,6 +1414,30 @@
                 } catch (error) {
                     alert('删除失败，请检查网络连接');
                 }
+            }
+        }
+
+        // 设置可见性（仅自己的帖子）
+        async function toggleVisibility(postId, value) {
+            const isPublic = parseInt(value, 10);
+            const label = isPublic ? '所有人可见' : '仅自己可见';
+            if (!confirm(`确定要设为"${label}"吗？`)) { renderPosts(); return; }
+            try {
+                const response = await fetch(`/api/posts/${postId}/visibility`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ is_public: isPublic })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    loadPosts();
+                } else {
+                    alert('设置失败：' + result.message);
+                    renderPosts();
+                }
+            } catch (error) {
+                alert('设置失败，请检查网络连接');
+                renderPosts();
             }
         }
 

@@ -580,6 +580,28 @@ def post_owner_or_admin(f):
         return f(post_id, *args, **kwargs)
     return decorated_function
 
+def post_owner_required(f):
+    """仅信息所有者本人（管理员也不能编辑他人的帖子，只能删除）"""
+    @wraps(f)
+    def decorated_function(post_id, *args, **kwargs):
+        if 'user_id' not in session:
+            return jsonify({'success': False, 'message': '未登录'}), 401
+
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute('SELECT user_id FROM posts WHERE id = ?', (post_id,))
+        row = cursor.fetchone()
+        conn.close()
+
+        if not row:
+            return jsonify({'success': False, 'message': '信息不存在'}), 404
+
+        if row['user_id'] != session.get('user_id'):
+            return jsonify({'success': False, 'message': '无权操作'}), 403
+
+        return f(post_id, *args, **kwargs)
+    return decorated_function
+
 # ========== 访问量统计 ==========
 BOT_UA_PATTERN = re.compile(r'bot|spider|crawl|curl|wget|python-requests|headless', re.I)
 
@@ -1373,9 +1395,9 @@ def create_post():
 
     return jsonify({'success': True, 'message': '发布成功', 'data': new_post})
 
-# API：更新信息（需要登录且是所有者或管理员）
+# API：更新信息（仅所有者本人；管理员也不能编辑他人帖子）
 @app.route('/api/posts/<int:post_id>', methods=['PUT'])
-@post_owner_or_admin
+@post_owner_required
 def update_post(post_id):
     data = request.get_json()
     # 详细内容为选填：未传或为 null 时按空字符串处理
@@ -1448,9 +1470,9 @@ def update_post(post_id):
 
     return jsonify({'success': True, 'message': '更新成功', 'data': updated_post})
 
-# API：设置信息可见性（需要登录且是所有者或管理员）
+# API：设置信息可见性（仅所有者本人）
 @app.route('/api/posts/<int:post_id>/visibility', methods=['PUT'])
-@post_owner_or_admin
+@post_owner_required
 def update_post_visibility(post_id):
     data = request.get_json()
     is_public = data.get('is_public')
