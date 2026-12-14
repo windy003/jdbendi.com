@@ -231,6 +231,19 @@
             font-weight: 700;
         }
 
+        /* 卡片地区按钮旁的数量 */
+        .stat-scope-btn .scope-count {
+            background: rgba(0, 0, 0, 0.18);
+            font-size: 9px;
+            min-width: 14px;
+            padding: 0 4px;
+            margin-left: 2px;
+        }
+
+        .stat-scope-btn.active .scope-count {
+            background: rgba(90, 79, 207, 0.15);
+        }
+
         .modal-scope-bar {
             display: flex;
             flex-wrap: wrap;
@@ -484,20 +497,20 @@
                     <div class="stat-value" id="uniqueVisitorsTodayValue">-</div>
                     <div class="stat-label">24小时独立IP</div>
                     <div class="stat-scope-switch" onclick="event.stopPropagation()">
-                        <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市</button>
-                        <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省</button>
-                        <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国</button>
-                        <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球</button>
+                        <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市 <span class="scope-count" data-stat-count-period="24h" data-stat-count-scope="hangzhou">0</span></button>
+                        <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省 <span class="scope-count" data-stat-count-period="24h" data-stat-count-scope="zhejiang">0</span></button>
+                        <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国 <span class="scope-count" data-stat-count-period="24h" data-stat-count-scope="nationwide">0</span></button>
+                        <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球 <span class="scope-count" data-stat-count-period="24h" data-stat-count-scope="global">0</span></button>
                     </div>
                 </div>
                 <div class="stat-card clickable" onclick="openVisitorsModal('30d')">
                     <div class="stat-value" id="uniqueVisitors30dValue">-</div>
                     <div class="stat-label">30天独立IP</div>
                     <div class="stat-scope-switch" onclick="event.stopPropagation()">
-                        <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市</button>
-                        <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省</button>
-                        <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国</button>
-                        <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球</button>
+                        <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市 <span class="scope-count" data-stat-count-period="30d" data-stat-count-scope="hangzhou">0</span></button>
+                        <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省 <span class="scope-count" data-stat-count-period="30d" data-stat-count-scope="zhejiang">0</span></button>
+                        <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国 <span class="scope-count" data-stat-count-period="30d" data-stat-count-scope="nationwide">0</span></button>
+                        <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球 <span class="scope-count" data-stat-count-period="30d" data-stat-count-scope="global">0</span></button>
                     </div>
                 </div>
                 <div class="stat-card clickable" onclick="openAllVisitorsModal()">
@@ -644,20 +657,20 @@
                             <div class="stat-value" id="uniqueVisitorsTodayValue">${visitorCounts['24h'][visitorScope] ?? 0}</div>
                             <div class="stat-label">24小时独立IP</div>
                             <div class="stat-scope-switch" onclick="event.stopPropagation()">
-                                <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市</button>
-                                <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省</button>
-                                <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国</button>
-                                <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球</button>
+                                <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市 <span class="scope-count" data-stat-count-period="24h" data-stat-count-scope="hangzhou">${visitorCounts['24h'].hangzhou ?? 0}</span></button>
+                                <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省 <span class="scope-count" data-stat-count-period="24h" data-stat-count-scope="zhejiang">${visitorCounts['24h'].zhejiang ?? 0}</span></button>
+                                <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国 <span class="scope-count" data-stat-count-period="24h" data-stat-count-scope="nationwide">${visitorCounts['24h'].nationwide ?? 0}</span></button>
+                                <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球 <span class="scope-count" data-stat-count-period="24h" data-stat-count-scope="global">${visitorCounts['24h'].global ?? 0}</span></button>
                             </div>
                         </div>
                         <div class="stat-card clickable" onclick="openVisitorsModal('30d')">
                             <div class="stat-value" id="uniqueVisitors30dValue">${visitorCounts['30d'][visitorScope] ?? 0}</div>
                             <div class="stat-label">30天独立IP</div>
                             <div class="stat-scope-switch" onclick="event.stopPropagation()">
-                                <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市</button>
-                                <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省</button>
-                                <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国</button>
-                                <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球</button>
+                                <button type="button" class="stat-scope-btn" data-scope="hangzhou" onclick="setVisitorScope('hangzhou')">杭州市 <span class="scope-count" data-stat-count-period="30d" data-stat-count-scope="hangzhou">${visitorCounts['30d'].hangzhou ?? 0}</span></button>
+                                <button type="button" class="stat-scope-btn" data-scope="zhejiang" onclick="setVisitorScope('zhejiang')">浙江省 <span class="scope-count" data-stat-count-period="30d" data-stat-count-scope="zhejiang">${visitorCounts['30d'].zhejiang ?? 0}</span></button>
+                                <button type="button" class="stat-scope-btn active" data-scope="nationwide" title="仅统计中国境内 IP" onclick="setVisitorScope('nationwide')">全国 <span class="scope-count" data-stat-count-period="30d" data-stat-count-scope="nationwide">${visitorCounts['30d'].nationwide ?? 0}</span></button>
+                                <button type="button" class="stat-scope-btn" data-scope="global" title="统计全部 IP，包含境外" onclick="setVisitorScope('global')">全球 <span class="scope-count" data-stat-count-period="30d" data-stat-count-scope="global">${visitorCounts['30d'].global ?? 0}</span></button>
                             </div>
                         </div>
                         <div class="stat-card clickable" onclick="openAllVisitorsModal()">
@@ -667,6 +680,7 @@
                     `;
                     applyVisitorScopeUI();
                     renderVisitorScopeCounts();
+                    renderStatScopeCounts();
                 }
             } catch (error) {
                 console.error('加载统计数据失败:', error);
@@ -766,6 +780,14 @@
             });
         }
 
+        // 同步两个统计卡片上各地区按钮旁的数量（24 小时 / 30 天各取自己的统计）
+        function renderStatScopeCounts() {
+            document.querySelectorAll('[data-stat-count-scope]').forEach(el => {
+                const counts = visitorCounts[el.dataset.statCountPeriod] || {};
+                el.textContent = counts[el.dataset.statCountScope] ?? 0;
+            });
+        }
+
         // 切换 杭州市 / 浙江省 / 全国 / 全球
         function setVisitorScope(scope) {
             if (!VISITOR_SCOPE_NAMES[scope]) return;
@@ -799,6 +821,7 @@
             applyVisitorScopeUI();
             applyVisitorSortUI();
             renderVisitorScopeCounts();
+            renderStatScopeCounts();
             updateVisitorCardValue();
             loadVisitors();
         }
@@ -836,6 +859,7 @@
                     visitorCounts[period] = result.counts;
                     updateVisitorCardValue();
                     renderVisitorScopeCounts();
+                    renderStatScopeCounts();
                 }
                 renderVisitors(result.data, result.ip_region_available, period);
             } catch (error) {
