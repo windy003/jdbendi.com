@@ -8,3 +8,10 @@ flask/data/
 # 仪表盘本地配置（含账号密码）
 Moniters/Python/.env
 Moniters/Python/__pycache__/
+
+# Android Watch 本地配置 / 构建产物（含账号密码，勿提交）
+Moniters/AndroidWatch/secrets.properties
+Moniters/AndroidWatch/.gradle/
+Moniters/AndroidWatch/.idea/
+Moniters/AndroidWatch/build/
+Moniters/AndroidWatch/app/build/
