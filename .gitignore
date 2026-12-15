@@ -4,3 +4,7 @@ androidApp/.gradle/
 androidApp/.idea/
 flask/.env
 flask/data/
+
+# 仪表盘本地配置（含账号密码）
+Moniters/Python/.env
+Moniters/Python/__pycache__/
