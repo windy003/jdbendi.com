@@ -88,6 +88,9 @@ class MainActivity : Activity() {
         renderRows()
         updateTabs()
         handler.post(chronoTick)
+
+        // 打开 App 后自动获取一次数据，之后可随时点「获取」手动刷新
+        handler.post { onFetchClicked() }
     }
 
     override fun onDestroy() {
