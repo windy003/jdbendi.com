@@ -1,0 +1,60 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// 账号信息不直接写进本文件，而是从本地 secrets.properties 读取后编译进 BuildConfig（会打包进 dex）。
+// secrets.properties 已加入 .gitignore，不会被推送到 GitHub。
+def secretsFile = rootProject.file('secrets.properties')
+def secrets = new Properties()
+if (secretsFile.exists()) {
+    secretsFile.withInputStream { secrets.load(it) }
+}
+
+def quote = { String value ->
+    '"' + (value ?: '').replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n') + '"'
+}
+
+def apiUrl = secrets.getProperty('API_URL', 'https://jdbendi.com/api/stats/regions')
+def apiUsername = secrets.getProperty('API_USERNAME', '')
+def apiPassword = secrets.getProperty('API_PASSWORD', '')
+
+android {
+    namespace 'com.jdbendi.phone'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.jdbendi.phone'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '2026/12/15-1'
+
+        buildConfigField 'String', 'API_URL', quote(apiUrl)
+        buildConfigField 'String', 'API_USERNAME', quote(apiUsername)
+        buildConfigField 'String', 'API_PASSWORD', quote(apiPassword)
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+}
+
+dependencies {
+}

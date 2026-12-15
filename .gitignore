@@ -15,3 +15,12 @@ Moniters/AndroidWatch/.gradle/
 Moniters/AndroidWatch/.idea/
 Moniters/AndroidWatch/build/
 Moniters/AndroidWatch/app/build/
+
+
+
+Moniters/AndroidPhone/secrets.properties
+Moniters/AndroidPhone/local.properties
+Moniters/AndroidPhone/.gradle/
+Moniters/AndroidPhone/.idea/
+Moniters/AndroidPhone/build/
+Moniters/AndroidPhone/app/build/

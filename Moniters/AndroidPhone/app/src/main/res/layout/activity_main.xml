@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FFFFFF"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingLeft="18dp"
+        android:paddingTop="24dp"
+        android:paddingRight="18dp"
+        android:paddingBottom="20dp">
+
+        <TextView
+            android:id="@+id/title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="建德本地24小时"
+            android:textColor="#D32F2F"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="24 小时"
+            android:textColor="#2E7D32"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView android:id="@+id/row24_hangzhou" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="18sp" />
+        <TextView android:id="@+id/row24_zhejiang" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="18sp" />
+        <TextView android:id="@+id/row24_nationwide" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="18sp" />
+        <TextView android:id="@+id/row24_global" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="18sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="6dp"
+            android:background="#E5E7EB" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="30 天"
+            android:textColor="#2E7D32"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView android:id="@+id/row30_hangzhou" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textSize="18sp" />
+        <TextView android:id="@+id/row30_zhejiang" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="18sp" />
+        <TextView android:id="@+id/row30_nationwide" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="18sp" />
+        <TextView android:id="@+id/row30_global" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="18sp" />
+
+        <Button
+            android:id="@+id/btnFetch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_button"
+            android:minWidth="120dp"
+            android:minHeight="0dp"
+            android:paddingLeft="26dp"
+            android:paddingTop="8dp"
+            android:paddingRight="26dp"
+            android:paddingBottom="8dp"
+            android:stateListAnimator="@null"
+            android:text="获取"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:gravity="center"
+            android:text="长按桌面空白处 → 小部件 → 建德本地24小时 (1x1)\n小部件只显示 24 小时数据，每分钟自动刷新，点一下可调整字体大小"
+            android:textColor="#6B7280"
+            android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>
