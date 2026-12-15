@@ -1802,6 +1802,44 @@ def get_stats():
 
     return jsonify({'success': True, 'data': stats})
 
+# 区域统计结果缓存 60 秒，避免登录用户频繁刷新时重复扫描 visits 并查询 ip2region
+_REGION_STATS_CACHE = {'data': None, 'expires_at': 0}
+_REGION_STATS_TTL = 60
+
+# API：获取最近 24 小时 / 30 天各区域独立访客数（需登录）
+# 返回 global（全球）/ nationwide（全国）/ zhejiang（浙江省）/ hangzhou（杭州市）四个口径
+@app.route('/api/stats/regions', methods=['GET'])
+@login_required
+def get_region_stats():
+    now = time.time()
+    if _REGION_STATS_CACHE['data'] is not None and now < _REGION_STATS_CACHE['expires_at']:
+        return jsonify(_REGION_STATS_CACHE['data'])
+
+    conn = get_db()
+    cursor = conn.cursor()
+
+    data = {}
+    for period in ('24h', '30d'):
+        since = int(time.time() * 1000) - VISITOR_PERIODS[period]
+        cursor.execute(
+            "SELECT DISTINCT ip FROM visits WHERE timestamp > ? AND ip IS NOT NULL AND ip != ''",
+            (since,)
+        )
+        ips = [row['ip'] for row in cursor.fetchall()]
+        data[period] = count_visitors_by_scope(ips)
+
+    conn.close()
+
+    payload = {
+        'success': True,
+        'generated_at': int(time.time() * 1000),
+        'ip_region_available': ip2region_available(),
+        'data': data,
+    }
+    _REGION_STATS_CACHE['data'] = payload
+    _REGION_STATS_CACHE['expires_at'] = now + _REGION_STATS_TTL
+    return jsonify(payload)
+
 # API：获取最近 24 小时 / 30 天独立访客列表（仅管理员）
 # 支持 period=24h|30d，scope=global|nationwide|zhejiang|hangzhou，
 # sort=recent|visits（最近访问倒序 / 访问次数从多到少），
