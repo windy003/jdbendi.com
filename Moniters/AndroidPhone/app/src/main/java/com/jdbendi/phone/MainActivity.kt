@@ -52,6 +52,8 @@ class MainActivity : Activity() {
         btnFetch.setOnClickListener { onFetchClicked() }
 
         renderRows()
+        // 启动小部件后台每分钟刷新服务
+        WidgetRefreshService.start(applicationContext)
         // 打开 App 后自动获取一次
         handler.post { onFetchClicked() }
     }

@@ -72,6 +72,25 @@
             android:textSize="12sp"
             android:textStyle="bold" />
 
+        <Button
+            android:id="@+id/btnExactAlarm"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_button_gray"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingLeft="18dp"
+            android:paddingTop="7dp"
+            android:paddingRight="18dp"
+            android:paddingBottom="7dp"
+            android:stateListAnimator="@null"
+            android:text="开启精确闹钟（每分钟准点刷新）"
+            android:textAllCaps="false"
+            android:textColor="#374151"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

@@ -28,7 +28,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode 1
-        versionName '2026/12/15-2'
+        versionName '2026/12/15-3'
 
         buildConfigField 'String', 'API_URL', quote(apiUrl)
         buildConfigField 'String', 'API_USERNAME', quote(apiUsername)

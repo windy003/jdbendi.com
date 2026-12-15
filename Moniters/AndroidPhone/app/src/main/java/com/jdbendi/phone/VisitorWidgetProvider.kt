@@ -70,21 +70,63 @@ class VisitorWidgetProvider : AppWidgetProvider() {
                 manager.updateAppWidget(id, views)
             }
         }
+
+        private fun refreshPendingIntent(context: Context): PendingIntent {
+            val intent = Intent(context, VisitorWidgetProvider::class.java).setAction(ACTION_REFRESH)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+            return PendingIntent.getBroadcast(context, ALARM_REQUEST_CODE, intent, flags)
+        }
+
+        /**
+         * 安排下一次 60 秒后的刷新（每次只设一个单次闹钟，触发后再安排下一次，
+         * 比 setInexactRepeating 更准；有精确闹钟权限时用 setExact）。
+         */
+        fun scheduleNextRefresh(context: Context) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val pendingIntent = refreshPendingIntent(context)
+            val triggerAt = SystemClock.elapsedRealtime() + REFRESH_INTERVAL_MS
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                try {
+                    if (alarmManager.canScheduleExactAlarms()) {
+                        alarmManager.setExact(AlarmManager.ELAPSED_REALTIME, triggerAt, pendingIntent)
+                        return
+                    }
+                } catch (_: SecurityException) {
+                    // 没有精确闹钟权限时退回到 setWindow
+                }
+            }
+            alarmManager.setWindow(
+                AlarmManager.ELAPSED_REALTIME,
+                triggerAt,
+                10_000L,
+                pendingIntent
+            )
+        }
+
+        fun cancelMinuteRefresh(context: Context) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            alarmManager.cancel(refreshPendingIntent(context))
+        }
     }
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-        scheduleMinuteRefresh(context)
+        StatsRepository.ensureWidgetChronoBase(context)
+        scheduleNextRefresh(context)
+        WidgetRefreshService.start(context)
     }
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
         cancelMinuteRefresh(context)
+        WidgetRefreshService.stop(context)
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         super.onUpdate(context, appWidgetManager, appWidgetIds)
-        scheduleMinuteRefresh(context)
+        scheduleNextRefresh(context)
+        WidgetRefreshService.start(context)
         StatsRepository.ensureWidgetChronoBase(context)
         // 先用本地缓存立即显示，再后台拉取最新数据
         val cached = StatsRepository.loadCached24h(context)
@@ -98,31 +140,12 @@ class VisitorWidgetProvider : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action == ACTION_REFRESH) {
+            // 先安排下一次，再立刻把计时器归零并刷新界面（即使网络慢也准时归零）
+            scheduleNextRefresh(context)
+            StatsRepository.resetWidgetChronoBase(context)
+            updateAllWidgets(context, StatsRepository.loadCached24h(context))
             refreshAsync(context)
         }
-    }
-
-    private fun scheduleMinuteRefresh(context: Context) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, VisitorWidgetProvider::class.java).setAction(ACTION_REFRESH)
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
-        val pendingIntent = PendingIntent.getBroadcast(context, ALARM_REQUEST_CODE, intent, flags)
-        alarmManager.setInexactRepeating(
-            AlarmManager.ELAPSED_REALTIME,
-            SystemClock.elapsedRealtime() + REFRESH_INTERVAL_MS,
-            REFRESH_INTERVAL_MS,
-            pendingIntent
-        )
-    }
-
-    private fun cancelMinuteRefresh(context: Context) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val intent = Intent(context, VisitorWidgetProvider::class.java).setAction(ACTION_REFRESH)
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
-        val pendingIntent = PendingIntent.getBroadcast(context, ALARM_REQUEST_CODE, intent, flags)
-        alarmManager.cancel(pendingIntent)
     }
 
     private fun refreshAsync(context: Context) {

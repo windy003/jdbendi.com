@@ -1,8 +1,15 @@
 package com.jdbendi.phone
 
 import android.app.Activity
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.TypedValue
+import android.view.View
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
@@ -21,6 +28,7 @@ class WidgetSettingsActivity : Activity() {
     private lateinit var seekBar: SeekBar
     private lateinit var label: TextView
     private lateinit var preview: TextView
+    private lateinit var btnExactAlarm: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,7 +67,52 @@ class WidgetSettingsActivity : Activity() {
         }
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
 
+        btnExactAlarm = findViewById(R.id.btnExactAlarm)
+        btnExactAlarm.setOnClickListener { openExactAlarmSettings() }
+
         updatePreview()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 打开设置页时顺便启动小部件每分钟刷新服务
+        WidgetRefreshService.start(applicationContext)
+        updateExactAlarmButton()
+    }
+
+    private fun canScheduleExact(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
+        val am = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        return am.canScheduleExactAlarms()
+    }
+
+    private fun updateExactAlarmButton() {
+        if (canScheduleExact()) {
+            btnExactAlarm.visibility = View.GONE
+            // 获得权限后按精确闹钟重新安排下一次刷新
+            VisitorWidgetProvider.scheduleNextRefresh(applicationContext)
+        } else {
+            btnExactAlarm.visibility = View.VISIBLE
+        }
+    }
+
+    private fun openExactAlarmSettings() {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                )
+            } catch (_: Exception) {
+                Toast.makeText(this, "请到系统设置中允许本应用使用闹钟", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun currentFontSize(): Float {
