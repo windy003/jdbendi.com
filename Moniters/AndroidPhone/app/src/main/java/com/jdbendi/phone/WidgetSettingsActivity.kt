@@ -16,7 +16,7 @@ import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.roundToInt
 
-/** 点击 1x1 小部件后打开的设置页面：调整小部件字体大小。 */
+/** 点击小部件后打开的设置页面：调整小部件字体大小。 */
 class WidgetSettingsActivity : Activity() {
 
     companion object {
@@ -58,10 +58,7 @@ class WidgetSettingsActivity : Activity() {
             val sizeSp = currentFontSize()
             StatsRepository.saveWidgetFontSize(this, sizeSp)
             // 立即刷新桌面小部件（只改字体大小，不重置计时器）
-            VisitorWidgetProvider.updateAllWidgets(
-                applicationContext,
-                StatsRepository.loadCached24h(applicationContext)
-            )
+            VisitorWidgetProvider.refreshFromCache(applicationContext)
             Toast.makeText(this, "已保存字体大小", Toast.LENGTH_SHORT).show()
             finish()
         }
@@ -122,6 +119,7 @@ class WidgetSettingsActivity : Activity() {
     private fun updatePreview() {
         val sizeSp = currentFontSize()
         label.text = String.format("字体大小：%.1fsp", sizeSp)
+        preview.text = "建德本地访客\n24小时 杭州:9个\n30天 杭州:99个"
         preview.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
     }
 }

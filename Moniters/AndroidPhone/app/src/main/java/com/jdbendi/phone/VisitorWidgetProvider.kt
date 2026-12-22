@@ -12,7 +12,7 @@ import android.os.SystemClock
 import android.util.TypedValue
 import android.widget.RemoteViews
 
-/** 1x1 桌面小部件：只显示 24 小时的各区域独立访客数，点击小部件可刷新。 */
+/** 桌面小部件：同时显示 24 小时和 30 天的各区域独立访客数，点击小部件打开设置。 */
 class VisitorWidgetProvider : AppWidgetProvider() {
 
     companion object {
@@ -20,26 +20,47 @@ class VisitorWidgetProvider : AppWidgetProvider() {
         private const val ALARM_REQUEST_CODE = 1001
         private const val REFRESH_INTERVAL_MS = 60_000L
 
-        private val ROWS = listOf(
+        private val ROWS_24H = listOf(
             R.id.widget_val_hangzhou to "hangzhou",
             R.id.widget_val_zhejiang to "zhejiang",
             R.id.widget_val_nationwide to "nationwide",
             R.id.widget_val_global to "global"
         )
 
+        private val ROWS_30D = listOf(
+            R.id.widget_val30_hangzhou to "hangzhou",
+            R.id.widget_val30_zhejiang to "zhejiang",
+            R.id.widget_val30_nationwide to "nationwide",
+            R.id.widget_val30_global to "global"
+        )
+
         private val TEXT_IDS = listOf(
             R.id.widget_title,
+            R.id.widget_label_24h,
             R.id.widget_key_hangzhou, R.id.widget_val_hangzhou,
             R.id.widget_key_zhejiang, R.id.widget_val_zhejiang,
             R.id.widget_key_nationwide, R.id.widget_val_nationwide,
             R.id.widget_key_global, R.id.widget_val_global,
+            R.id.widget_label_30d,
+            R.id.widget_key30_hangzhou, R.id.widget_val30_hangzhou,
+            R.id.widget_key30_zhejiang, R.id.widget_val30_zhejiang,
+            R.id.widget_key30_nationwide, R.id.widget_val30_nationwide,
+            R.id.widget_key30_global, R.id.widget_val30_global,
             R.id.widget_chronometer
         )
 
-        fun buildViews(context: Context, counts: Map<String, Int?>): RemoteViews {
+        fun buildViews(
+            context: Context,
+            counts24h: Map<String, Int?>,
+            counts30d: Map<String, Int?>
+        ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_visitor_1x1)
-            for ((valId, scope) in ROWS) {
-                val count = counts[scope]
+            for ((valId, scope) in ROWS_24H) {
+                val count = counts24h[scope]
+                views.setTextViewText(valId, if (count == null) "--" else "${count}个")
+            }
+            for ((valId, scope) in ROWS_30D) {
+                val count = counts30d[scope]
                 views.setTextViewText(valId, if (count == null) "--" else "${count}个")
             }
             val fontSize = StatsRepository.loadWidgetFontSize(context)
@@ -58,14 +79,27 @@ class VisitorWidgetProvider : AppWidgetProvider() {
             return views
         }
 
-        /** 把最新的 24 小时数据写入缓存并刷新所有 1x1 小部件。 */
-        fun updateAllWidgets(context: Context, counts24h: Map<String, Int?>) {
+        /** 把最新的 24 小时和 30 天数据写入缓存并刷新所有小部件。 */
+        fun updateAllWidgets(
+            context: Context,
+            counts24h: Map<String, Int?>,
+            counts30d: Map<String, Int?>
+        ) {
             StatsRepository.saveCached24h(context, counts24h)
+            StatsRepository.saveCached30d(context, counts30d)
+            refreshFromCache(context)
+        }
+
+        /** 用本地缓存（24 小时 + 30 天）重绘所有小部件，不请求网络。 */
+        fun refreshFromCache(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(
                 ComponentName(context, VisitorWidgetProvider::class.java)
             )
-            val views = buildViews(context, counts24h)
+            if (ids.isEmpty()) return
+            val counts24h = StatsRepository.loadCached24h(context)
+            val counts30d = StatsRepository.loadCached30d(context)
+            val views = buildViews(context, counts24h, counts30d)
             for (id in ids) {
                 manager.updateAppWidget(id, views)
             }
@@ -129,8 +163,11 @@ class VisitorWidgetProvider : AppWidgetProvider() {
         WidgetRefreshService.start(context)
         StatsRepository.ensureWidgetChronoBase(context)
         // 先用本地缓存立即显示，再后台拉取最新数据
-        val cached = StatsRepository.loadCached24h(context)
-        val views = buildViews(context, cached)
+        val views = buildViews(
+            context,
+            StatsRepository.loadCached24h(context),
+            StatsRepository.loadCached30d(context)
+        )
         for (id in appWidgetIds) {
             appWidgetManager.updateAppWidget(id, views)
         }
@@ -143,7 +180,7 @@ class VisitorWidgetProvider : AppWidgetProvider() {
             // 先安排下一次，再立刻把计时器归零并刷新界面（即使网络慢也准时归零）
             scheduleNextRefresh(context)
             StatsRepository.resetWidgetChronoBase(context)
-            updateAllWidgets(context, StatsRepository.loadCached24h(context))
+            refreshFromCache(context)
             refreshAsync(context)
         }
     }
@@ -155,8 +192,9 @@ class VisitorWidgetProvider : AppWidgetProvider() {
             try {
                 val result = StatsRepository.fetch()
                 val counts24 = result["24h"] ?: emptyMap()
+                val counts30 = result["30d"] ?: emptyMap()
                 StatsRepository.resetWidgetChronoBase(appContext)
-                updateAllWidgets(appContext, counts24)
+                updateAllWidgets(appContext, counts24, counts30)
             } catch (_: Exception) {
                 // 获取失败时保留上次缓存的数据
             } finally {

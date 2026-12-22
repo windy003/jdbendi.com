@@ -86,15 +86,16 @@ class WidgetRefreshService : Service() {
     private fun refreshNow() {
         // 先立刻把计时器归零并显示缓存数据，再后台请求最新数据
         StatsRepository.resetWidgetChronoBase(this)
-        VisitorWidgetProvider.updateAllWidgets(this, StatsRepository.loadCached24h(this))
+        VisitorWidgetProvider.refreshFromCache(this)
         val appContext = applicationContext
         try {
             executor.execute {
                 try {
                     val result = StatsRepository.fetch()
                     val counts24 = result["24h"] ?: emptyMap()
+                    val counts30 = result["30d"] ?: emptyMap()
                     StatsRepository.resetWidgetChronoBase(appContext)
-                    VisitorWidgetProvider.updateAllWidgets(appContext, counts24)
+                    VisitorWidgetProvider.updateAllWidgets(appContext, counts24, counts30)
                 } catch (_: Exception) {
                     // 获取失败保留缓存数据与计时器
                 }

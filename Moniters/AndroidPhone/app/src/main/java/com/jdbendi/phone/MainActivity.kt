@@ -110,9 +110,9 @@ class MainActivity : Activity() {
                     counts30.clear()
                     counts30.putAll(result["30d"] ?: emptyMap())
                     renderRows()
-                    // 同步刷新桌面 1x1 小部件（只显示 24 小时数据），并把小部件计时器归零
+                    // 同步刷新桌面 1x1 小部件（24 小时 + 30 天缓存），并把小部件计时器归零
                     StatsRepository.resetWidgetChronoBase(applicationContext)
-                    VisitorWidgetProvider.updateAllWidgets(applicationContext, counts24)
+                    VisitorWidgetProvider.updateAllWidgets(applicationContext, counts24, counts30)
                     fetching = false
                     btnFetch.isEnabled = true
                     btnFetch.text = "获取"

@@ -67,7 +67,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="建德本地24小时\n杭州:9个"
+            android:gravity="center_horizontal"
+            android:lineSpacingMultiplier="1.1"
+            android:text="建德本地访客\n24小时 杭州:9个\n30天 杭州:99个"
             android:textColor="#1565C0"
             android:textSize="12sp"
             android:textStyle="bold" />

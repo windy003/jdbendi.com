@@ -83,7 +83,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:gravity="center"
-            android:text="长按桌面空白处 → 小部件 → 建德本地24小时 (1x1)\n小部件只显示 24 小时数据，每分钟自动刷新，点一下可调整字体大小"
+            android:text="长按桌面空白处 → 小部件 → 建德本地24小时/30天\n小部件同时显示 24 小时和 30 天数据，可上下拉长，每分钟自动刷新，点一下可调整字体大小"
             android:textColor="#6B7280"
             android:textSize="12sp" />
     </LinearLayout>

@@ -22,6 +22,7 @@ object StatsRepository {
     private const val API_PATH = "/api/stats/regions"
     private const val PREFS_NAME = "visitor_widget"
     private const val KEY_CACHE_24H = "cache_24h"
+    private const val KEY_CACHE_30D = "cache_30d"
     private const val KEY_FONT_SIZE = "widget_font_size_sp"
     private const val KEY_CHRONO_BASE = "widget_chrono_base_ms"
     const val DEFAULT_WIDGET_FONT_SIZE = 7.0f
@@ -117,11 +118,21 @@ object StatsRepository {
         return result
     }
 
-    // ---------- 小部件缓存（仅 24 小时数据） ----------
+    // ---------- 小部件缓存（24 小时 + 30 天数据） ----------
 
-    fun loadCached24h(context: Context): Map<String, Int?> {
+    fun loadCached24h(context: Context): Map<String, Int?> = loadCached(context, KEY_CACHE_24H)
+
+    fun loadCached30d(context: Context): Map<String, Int?> = loadCached(context, KEY_CACHE_30D)
+
+    fun saveCached24h(context: Context, counts: Map<String, Int?>) =
+        saveCached(context, KEY_CACHE_24H, counts)
+
+    fun saveCached30d(context: Context, counts: Map<String, Int?>) =
+        saveCached(context, KEY_CACHE_30D, counts)
+
+    private fun loadCached(context: Context, key: String): Map<String, Int?> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_CACHE_24H, null) ?: return emptyMap()
+        val raw = prefs.getString(key, null) ?: return emptyMap()
         val result = HashMap<String, Int?>()
         try {
             val obj = JSONObject(raw)
@@ -138,7 +149,7 @@ object StatsRepository {
         return result
     }
 
-    fun saveCached24h(context: Context, counts: Map<String, Int?>) {
+    private fun saveCached(context: Context, key: String, counts: Map<String, Int?>) {
         val obj = JSONObject()
         for ((scope, _) in SCOPES) {
             val value = counts[scope]
@@ -150,7 +161,7 @@ object StatsRepository {
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putString(KEY_CACHE_24H, obj.toString())
+            .putString(key, obj.toString())
             .apply()
     }
 
