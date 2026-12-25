@@ -592,7 +592,7 @@
                 <div class="form-group">
                     <div class="content-label-row">
                         <label for="content">详细内容（选填）</label>
-                        <button type="button" id="contentFullscreenBtn" class="fullscreen-btn" onclick="toggleContentFullscreen()" title="全屏编辑详细内容">全屏编辑详细内容</button>
+                        <button type="button" id="contentFullscreenBtn" class="fullscreen-btn" onclick="toggleContentFullscreen()" title="全屏编辑详细内容">点我全屏编辑详细内容</button>
                     </div>
                     <textarea id="content" placeholder="选填，可留空"></textarea>
                 </div>
@@ -921,7 +921,7 @@
             const isFullscreen = textarea.classList.toggle('fullscreen-mode');
             btn.classList.toggle('active', isFullscreen);
             document.body.classList.toggle('content-fullscreen-active', isFullscreen);
-            btn.textContent = isFullscreen ? '退出全屏编辑' : '全屏编辑详细内容';
+            btn.textContent = isFullscreen ? '退出全屏编辑' : '点我全屏编辑详细内容';
             btn.title = btn.textContent;
             if (isFullscreen) textarea.focus();
         }
