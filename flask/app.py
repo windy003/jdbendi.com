@@ -235,6 +235,31 @@ def init_db():
         )
     ''')
 
+    # 如果表已存在但没有updated_at字段，则添加updated_at字段（记录评论修改时间，NULL表示未修改过）
+    try:
+        cursor.execute("SELECT updated_at FROM comments LIMIT 1")
+    except sqlite3.OperationalError:
+        cursor.execute("ALTER TABLE comments ADD COLUMN updated_at INTEGER")
+
+    # 创建修改历史表（帖子/评论每次修改保存一份修改后的内容快照）
+    cursor.execute('''
+        CREATE TABLE IF NOT EXISTS edit_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            target_type TEXT NOT NULL,
+            target_id INTEGER NOT NULL,
+            title TEXT,
+            content TEXT,
+            category TEXT,
+            price TEXT,
+            location TEXT,
+            contact TEXT,
+            images TEXT,
+            videos TEXT,
+            edited_at INTEGER NOT NULL
+        )
+    ''')
+    cursor.execute('CREATE INDEX IF NOT EXISTS idx_edit_history_target ON edit_history(target_type, target_id)')
+
     # 创建通知表
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS notifications (
@@ -863,7 +888,8 @@ def query_posts(category='全部', viewer_id=None):
     if category != '全部':
         cursor.execute('''
             SELECT p.*, u.username as author, u.avatar_url as author_avatar_url,
-                (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) as comment_count
+                (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) as comment_count,
+                (SELECT COUNT(*) FROM edit_history h WHERE h.target_type = 'post' AND h.target_id = p.id) as edit_count
             FROM posts p LEFT JOIN users u ON p.user_id = u.id
             WHERE p.category = ? AND (p.is_public = 1 OR p.user_id = ?)
             ORDER BY COALESCE(p.updated_at, p.timestamp) DESC
@@ -871,7 +897,8 @@ def query_posts(category='全部', viewer_id=None):
     else:
         cursor.execute('''
             SELECT p.*, u.username as author, u.avatar_url as author_avatar_url,
-                (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) as comment_count
+                (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) as comment_count,
+                (SELECT COUNT(*) FROM edit_history h WHERE h.target_type = 'post' AND h.target_id = p.id) as edit_count
             FROM posts p LEFT JOIN users u ON p.user_id = u.id
             WHERE (p.is_public = 1 OR p.user_id = ?)
             ORDER BY COALESCE(p.updated_at, p.timestamp) DESC
@@ -895,6 +922,7 @@ def query_posts(category='全部', viewer_id=None):
             'author_avatar_url': get_avatar_url(row['author_avatar_url']) if 'author_avatar_url' in row.keys() else DEFAULT_AVATAR_URL,
             'user_id': row['user_id'],
             'comment_count': row['comment_count'] if 'comment_count' in row.keys() else 0,
+            'edit_count': row['edit_count'] if 'edit_count' in row.keys() else 0,
             'is_public': row['is_public'] if 'is_public' in row.keys() else 1
         }
         posts.append(post)
@@ -915,7 +943,8 @@ def get_post(post_id):
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute('''
-        SELECT p.*, u.username as author, u.avatar_url as author_avatar_url
+        SELECT p.*, u.username as author, u.avatar_url as author_avatar_url,
+            (SELECT COUNT(*) FROM edit_history h WHERE h.target_type = 'post' AND h.target_id = p.id) as edit_count
         FROM posts p LEFT JOIN users u ON p.user_id = u.id
         WHERE p.id = ?
     ''', (post_id,))
@@ -945,6 +974,7 @@ def get_post(post_id):
         'author': row['author'] if 'author' in row.keys() else None,
         'author_avatar_url': get_avatar_url(row['author_avatar_url']) if 'author_avatar_url' in row.keys() else DEFAULT_AVATAR_URL,
         'user_id': row['user_id'],
+        'edit_count': row['edit_count'] if 'edit_count' in row.keys() else 0,
         'is_public': is_public
     }
     return jsonify({'success': True, 'data': post})
@@ -1272,6 +1302,11 @@ def delete_account():
             )
             DELETE FROM comments WHERE id IN (SELECT id FROM comment_tree)
         ''', (user_id, user_id))
+        cursor.execute('''
+            DELETE FROM edit_history
+            WHERE (target_type = 'post' AND target_id IN (SELECT id FROM posts WHERE user_id = ?))
+               OR (target_type = 'comment' AND target_id NOT IN (SELECT id FROM comments))
+        ''', (user_id,))
         cursor.execute('DELETE FROM posts WHERE user_id = ?', (user_id,))
         cursor.execute('DELETE FROM visits WHERE user_id = ?', (user_id,))
         if user['phone']:
@@ -1407,7 +1442,7 @@ def update_post(post_id):
     cursor = conn.cursor()
 
     # 获取原有的图片和视频列表
-    cursor.execute('SELECT images, videos FROM posts WHERE id = ?', (post_id,))
+    cursor.execute('SELECT * FROM posts WHERE id = ?', (post_id,))
     row = cursor.fetchone()
 
     if not row:
@@ -1418,6 +1453,18 @@ def update_post(post_id):
     old_videos = json.loads(row['videos']) if row['videos'] else []
     new_images = data.get('images', [])
     new_videos = data.get('videos', [])
+
+    # 判断内容是否真的有改动（有改动才写入修改历史）
+    changed = (
+        (row['category'] or '') != (data.get('category') or '') or
+        (row['title'] or '') != (data.get('title') or '') or
+        (row['content'] or '') != content or
+        (row['contact'] or '') != (data.get('contact') or '') or
+        (row['price'] or '') != (data.get('price') or '') or
+        (row['location'] or '') != (data.get('location') or '') or
+        old_images != new_images or
+        old_videos != new_videos
+    )
 
     # 删除不再使用的媒体文件
     for media in old_images:
@@ -1450,6 +1497,23 @@ def update_post(post_id):
         now,
         post_id
     ))
+
+    if changed:
+        cursor.execute('''
+            INSERT INTO edit_history (target_type, target_id, title, content, category, price, location, contact, images, videos, edited_at)
+            VALUES ('post', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (
+            post_id,
+            data.get('title') or '',
+            content,
+            data.get('category') or '',
+            data.get('price') or '',
+            data.get('location') or '',
+            data.get('contact') or '',
+            images_json,
+            videos_json,
+            now
+        ))
 
     conn.commit()
     conn.close()
@@ -1541,6 +1605,7 @@ def delete_post(post_id):
 
     # 删除数据库记录
     cursor.execute('DELETE FROM posts WHERE id = ?', (post_id,))
+    cursor.execute("DELETE FROM edit_history WHERE target_type = 'post' AND target_id = ?", (post_id,))
     conn.commit()
     still_referenced = get_referenced_media(cursor)
     conn.close()
@@ -2038,8 +2103,9 @@ def get_comments(post_id):
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute('''
-        SELECT c.id, c.post_id, c.user_id, c.parent_id, c.content, c.timestamp,
-               u.username
+        SELECT c.id, c.post_id, c.user_id, c.parent_id, c.content, c.timestamp, c.updated_at,
+               u.username,
+               (SELECT COUNT(*) FROM edit_history h WHERE h.target_type = 'comment' AND h.target_id = c.id) as edit_count
         FROM comments c
         LEFT JOIN users u ON c.user_id = u.id
         WHERE c.post_id = ?
@@ -2054,6 +2120,8 @@ def get_comments(post_id):
         'parent_id': r['parent_id'],
         'content': r['content'],
         'timestamp': r['timestamp'],
+        'updated_at': r['updated_at'],
+        'edit_count': r['edit_count'],
         'username': r['username']
     } for r in rows]
     return jsonify({'success': True, 'data': comments})
@@ -2137,8 +2205,127 @@ def create_comment(post_id):
     return jsonify({'success': True, 'data': {
         'id': row['id'], 'post_id': row['post_id'], 'user_id': row['user_id'],
         'parent_id': row['parent_id'], 'content': row['content'],
-        'timestamp': row['timestamp'], 'username': row['username']
+        'timestamp': row['timestamp'], 'updated_at': None, 'edit_count': 0,
+        'username': row['username']
     }})
+
+# API：修改评论（仅评论作者本人）
+@app.route('/api/comments/<int:comment_id>', methods=['PUT'])
+@login_required
+def update_comment(comment_id):
+    data = request.get_json() or {}
+    content = (data.get('content') or '').strip()
+
+    if not content:
+        return jsonify({'success': False, 'message': '评论内容不能为空'}), 400
+    if len(content) > 500:
+        return jsonify({'success': False, 'message': '评论内容不能超过500字'}), 400
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('SELECT user_id, content FROM comments WHERE id = ?', (comment_id,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return jsonify({'success': False, 'message': '评论不存在'}), 404
+    if row['user_id'] != session.get('user_id'):
+        conn.close()
+        return jsonify({'success': False, 'message': '无权修改'}), 403
+
+    now = int(time.time() * 1000)
+    changed = (row['content'] or '').strip() != content
+    cursor.execute('UPDATE comments SET content = ?, updated_at = ? WHERE id = ?', (content, now, comment_id))
+    if changed:
+        cursor.execute('''
+            INSERT INTO edit_history (target_type, target_id, content, edited_at)
+            VALUES ('comment', ?, ?, ?)
+        ''', (comment_id, content, now))
+    conn.commit()
+    conn.close()
+
+    return jsonify({'success': True, 'message': '修改成功', 'data': {
+        'id': comment_id, 'content': content, 'updated_at': now
+    }})
+
+# API：获取帖子修改历史
+@app.route('/api/posts/<int:post_id>/history', methods=['GET'])
+def get_post_history(post_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('SELECT user_id, is_public, title, content, category, price, location, contact, images, videos, updated_at FROM posts WHERE id = ?', (post_id,))
+    post_row = cursor.fetchone()
+    if not post_row:
+        conn.close()
+        return jsonify({'success': False, 'message': '信息不存在'}), 404
+    is_owner = session.get('user_id') == post_row['user_id']
+    is_admin = session.get('role') == 'admin'
+    if not post_row['is_public'] and not (is_owner or is_admin):
+        conn.close()
+        return jsonify({'success': False, 'message': '信息不存在'}), 404
+
+    cursor.execute('''
+        SELECT id, title, content, category, price, location, contact, images, videos, edited_at
+        FROM edit_history WHERE target_type = 'post' AND target_id = ?
+        ORDER BY edited_at DESC, id DESC
+    ''', (post_id,))
+    history = [{
+        'id': h['id'],
+        'title': h['title'],
+        'content': h['content'],
+        'category': h['category'],
+        'price': h['price'],
+        'location': h['location'],
+        'contact': h['contact'],
+        'images': json.loads(h['images']) if h['images'] else [],
+        'videos': json.loads(h['videos']) if h['videos'] else [],
+        'edited_at': h['edited_at']
+    } for h in cursor.fetchall()]
+
+    # 兼容旧数据：功能上线前修改过的帖子没有历史快照，用当前内容和 updated_at 生成一条
+    if not history and post_row['updated_at']:
+        history = [{
+            'id': None,
+            'title': post_row['title'],
+            'content': post_row['content'],
+            'category': post_row['category'],
+            'price': post_row['price'],
+            'location': post_row['location'],
+            'contact': post_row['contact'],
+            'images': json.loads(post_row['images']) if post_row['images'] else [],
+            'videos': json.loads(post_row['videos']) if post_row['videos'] else [],
+            'edited_at': post_row['updated_at']
+        }]
+    conn.close()
+    return jsonify({'success': True, 'data': history})
+
+# API：获取评论修改历史
+@app.route('/api/comments/<int:comment_id>/history', methods=['GET'])
+def get_comment_history(comment_id):
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute('SELECT content, updated_at FROM comments WHERE id = ?', (comment_id,))
+    comment_row = cursor.fetchone()
+    if not comment_row:
+        conn.close()
+        return jsonify({'success': False, 'message': '评论不存在'}), 404
+    cursor.execute('''
+        SELECT id, content, edited_at FROM edit_history
+        WHERE target_type = 'comment' AND target_id = ?
+        ORDER BY edited_at DESC, id DESC
+    ''', (comment_id,))
+    history = [{
+        'id': h['id'],
+        'content': h['content'],
+        'edited_at': h['edited_at']
+    } for h in cursor.fetchall()]
+    if not history and comment_row['updated_at']:
+        history = [{
+            'id': None,
+            'content': comment_row['content'],
+            'edited_at': comment_row['updated_at']
+        }]
+    conn.close()
+    return jsonify({'success': True, 'data': history})
 
 # API：删除评论（本人或管理员）
 @app.route('/api/comments/<int:comment_id>', methods=['DELETE'])
@@ -2159,6 +2346,7 @@ def delete_comment(comment_id):
         conn.close()
         return jsonify({'success': False, 'message': '无权删除'}), 403
     cursor.execute('DELETE FROM comments WHERE id = ?', (comment_id,))
+    cursor.execute("DELETE FROM edit_history WHERE target_type = 'comment' AND target_id = ?", (comment_id,))
     conn.commit()
     conn.close()
 

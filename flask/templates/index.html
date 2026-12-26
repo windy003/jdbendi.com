@@ -121,6 +121,51 @@
         }
         .comment-reply-btn { color: #667eea; }
         .comment-del-btn { color: #f44336; }
+        .comment-edit-btn, .history-btn {
+            background: none; border: none; font-size: 11px; cursor: pointer; padding: 0 4px;
+            color: #667eea; text-decoration: underline;
+        }
+        .comment-edit-area { margin-top: 6px; }
+        .comment-edit-area textarea {
+            width: 100%; padding: 8px 10px; border: 1px solid #ddd; border-radius: 8px;
+            font-size: 13px; resize: vertical; min-height: 60px; font-family: inherit;
+        }
+        .comment-edit-area textarea:focus { outline: none; border-color: #667eea; }
+        .comment-edit-btns { display: flex; gap: 8px; margin-top: 6px; }
+        .comment-edit-save {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #fff;
+            border: none; border-radius: 6px; padding: 5px 14px; font-size: 12px; cursor: pointer;
+        }
+        .comment-edit-cancel {
+            background: #f0f0f0; color: #666; border: none; border-radius: 6px;
+            padding: 5px 14px; font-size: 12px; cursor: pointer;
+        }
+
+        /* 修改历史弹窗 */
+        .history-modal {
+            display: none; position: fixed; inset: 0; z-index: 9998;
+            background: rgba(0,0,0,0.5); align-items: center; justify-content: center; padding: 16px;
+        }
+        .history-modal.active { display: flex; }
+        .history-box {
+            background: #fff; border-radius: 12px; width: 100%; max-width: 520px;
+            max-height: 80vh; display: flex; flex-direction: column; overflow: hidden;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+        }
+        .history-head {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 14px 16px; border-bottom: 1px solid #f0f0f0;
+        }
+        .history-head h4 { font-size: 16px; color: #333; }
+        .history-close { background: none; border: none; font-size: 20px; color: #999; cursor: pointer; line-height: 1; }
+        .history-body { padding: 12px 16px; overflow-y: auto; }
+        .history-entry { border-bottom: 1px dashed #e5e5e5; padding: 10px 0; font-size: 13px; }
+        .history-entry:last-child { border-bottom: none; }
+        .history-entry-time { color: #667eea; font-weight: 600; font-size: 12px; margin-bottom: 6px; }
+        .history-entry-field { color: #444; line-height: 1.6; word-break: break-word; white-space: pre-wrap; }
+        .history-entry-field + .history-entry-field { margin-top: 4px; }
+        .history-entry-label { color: #999; }
+        .history-empty { color: #bbb; text-align: center; padding: 20px 0; font-size: 13px; }
         .comment-form { margin-top: 10px; display: none; }
         .comment-form.open { display: block; }
         .comment-input-wrap { position: relative; }
@@ -268,6 +313,17 @@
     <div id="videoLightbox">
         <button id="videoLightboxClose" onclick="closeVideoLightbox()">✕</button>
         <video id="videoLightboxPlayer" controls playsinline></video>
+    </div>
+
+    <!-- 修改历史记录弹窗 -->
+    <div class="history-modal" id="historyModal" onclick="if(event.target===this)closeHistoryModal()">
+        <div class="history-box">
+            <div class="history-head">
+                <h4 id="historyTitle">修改历史记录</h4>
+                <button class="history-close" onclick="closeHistoryModal()">✕</button>
+            </div>
+            <div class="history-body" id="historyBody"></div>
+        </div>
     </div>
 
     <script>
@@ -566,6 +622,7 @@
                             <div class="post-time">${postTimeLabel(post)}</div>
                             <div>
                                 ${currentUser && post.user_id === currentUser.id ? `<a href="/user_center?edit=${post.id}" class="detail-link" style="color:#4CAF50;margin-right:10px;">✏️ 编辑</a>` : ''}
+                                <a href="javascript:void(0)" onclick="showPostHistory(${post.id})" class="detail-link" style="color:#667eea;margin-right:10px;">📜 修改历史记录</a>
                                 ${currentUser && (post.user_id === currentUser.id || currentUser.role === 'admin') ? `<a href="javascript:void(0)" onclick="deletePost(${post.id})" class="detail-link" style="color:#e53935;margin-right:10px;">🗑️ 删除</a>` : ''}
                                 <a href="/post/${post.id}" class="detail-link">查看详情 →</a>
                             </div>
@@ -629,7 +686,9 @@
 
             function renderNode(c, depth) {
                 const canDel = currentUser && (currentUser.id === c.user_id || currentUser.role === 'admin');
+                const canEdit = currentUser && currentUser.id === c.user_id;
                 const replyUser = c.parent_id && map[c.parent_id] ? map[c.parent_id].username : null;
+                commentContentCache[c.id] = c.content;
                 return `
                 <div class="comment-item" style="margin-left:${depth*16}px" id="comment-${c.id}">
                     <span class="comment-username">@${escapeHtml(c.username || '匿名')}</span>
@@ -637,14 +696,109 @@
                     <span class="comment-content">${renderMentions(c.content)}</span>
                     <span class="comment-actions">
                         ${currentUser ? `<button class="comment-reply-btn" onclick="startReply(${postId},${c.id},'${escapeHtml(c.username || '')}')">回复</button>` : ''}
+                        ${canEdit ? `<button class="comment-edit-btn" onclick="startEditComment(${postId},${c.id})">修改</button>` : ''}
+                        <button class="history-btn" onclick="showCommentHistory(${c.id})">修改历史记录</button>
                         ${canDel ? `<button class="comment-del-btn" onclick="deleteComment(${postId},${c.id})">删除</button>` : ''}
                     </span>
-                    <div class="comment-time">${formatTime(c.timestamp)}</div>
+                    <div class="comment-time">${c.updated_at ? '修改时间：' + formatDateTime(c.updated_at) : formatTime(c.timestamp)}</div>
+                    <div class="comment-edit-area" id="comment-edit-${c.id}"></div>
                     <div id="reply-form-${c.id}"></div>
                     ${c.children.map(child => renderNode(child, 0)).join('')}
                 </div>`;
             }
             container.innerHTML = roots.map(c => renderNode(c, 0)).join('');
+        }
+
+        const commentContentCache = {};
+
+        function startEditComment(postId, commentId) {
+            const area = document.getElementById('comment-edit-' + commentId);
+            if (!area) return;
+            if (area.innerHTML) { area.innerHTML = ''; return; }
+            area.innerHTML = `
+                <textarea id="edit-input-${commentId}" rows="2"></textarea>
+                <div class="comment-edit-btns">
+                    <button class="comment-edit-save" onclick="saveCommentEdit(${postId},${commentId})">保存</button>
+                    <button class="comment-edit-cancel" onclick="document.getElementById('comment-edit-${commentId}').innerHTML=''">取消</button>
+                </div>`;
+            const input = document.getElementById('edit-input-' + commentId);
+            input.value = commentContentCache[commentId] || '';
+            input.focus();
+        }
+
+        async function saveCommentEdit(postId, commentId) {
+            const input = document.getElementById('edit-input-' + commentId);
+            const content = input.value.trim();
+            if (!content) { alert('评论内容不能为空'); return; }
+            const res = await fetch('/api/comments/' + commentId, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content })
+            });
+            const r = await res.json();
+            if (r.success) { await loadComments(postId); }
+            else { alert(r.message || '修改失败'); }
+        }
+
+        // 修改历史记录弹窗
+        function formatDateTime(ts) {
+            const d = new Date(ts);
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        function closeHistoryModal() {
+            document.getElementById('historyModal').classList.remove('active');
+        }
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeHistoryModal();
+        });
+
+        function renderHistory(entries, kind) {
+            document.getElementById('historyTitle').textContent = kind === 'post' ? '帖子修改历史记录' : '评论修改历史记录';
+            const body = document.getElementById('historyBody');
+            if (!entries || !entries.length) {
+                body.innerHTML = '<div class="history-empty">未修改过</div>';
+            } else {
+                body.innerHTML = entries.map(h => {
+                    let fields = '';
+                    if (kind === 'post') {
+                        fields += `<div class="history-entry-field"><span class="history-entry-label">标题：</span>${escapeHtml(h.title || '')}</div>`;
+                        if (h.category) fields += `<div class="history-entry-field"><span class="history-entry-label">分类：</span>${escapeHtml(h.category)}</div>`;
+                        if (h.price) fields += `<div class="history-entry-field"><span class="history-entry-label">价格：</span>${escapeHtml(h.price)}</div>`;
+                        if (h.location) fields += `<div class="history-entry-field"><span class="history-entry-label">地点：</span>${escapeHtml(h.location)}</div>`;
+                        if (h.contact) fields += `<div class="history-entry-field"><span class="history-entry-label">联系方式：</span>${escapeHtml(h.contact)}</div>`;
+                        fields += `<div class="history-entry-field"><span class="history-entry-label">内容：</span>${linkify(h.content || '')}</div>`;
+                        if (h.images && h.images.length) fields += `<div class="history-entry-field"><span class="history-entry-label">图片：</span>${h.images.length} 张</div>`;
+                        if (h.videos && h.videos.length) fields += `<div class="history-entry-field"><span class="history-entry-label">视频：</span>${h.videos.length} 个</div>`;
+                    } else {
+                        fields += `<div class="history-entry-field">${renderMentions(h.content || '')}</div>`;
+                    }
+                    return `<div class="history-entry">
+                        <div class="history-entry-time">${formatDateTime(h.edited_at)}</div>
+                        ${fields}
+                    </div>`;
+                }).join('');
+            }
+            document.getElementById('historyModal').classList.add('active');
+        }
+
+        async function showPostHistory(postId) {
+            try {
+                const res = await fetch('/api/posts/' + postId + '/history');
+                const r = await res.json();
+                if (!r.success) { alert(r.message || '获取修改历史失败'); return; }
+                renderHistory(r.data, 'post');
+            } catch (e) { alert('获取修改历史失败'); }
+        }
+
+        async function showCommentHistory(commentId) {
+            try {
+                const res = await fetch('/api/comments/' + commentId + '/history');
+                const r = await res.json();
+                if (!r.success) { alert(r.message || '获取修改历史失败'); return; }
+                renderHistory(r.data, 'comment');
+            } catch (e) { alert('获取修改历史失败'); }
         }
 
         // 回复某条评论
