@@ -587,25 +587,9 @@
             if (!entries || !entries.length) {
                 body.innerHTML = '<div class="history-empty">未修改过</div>';
             } else {
-                body.innerHTML = entries.map(h => {
-                    let fields = '';
-                    if (kind === 'post') {
-                        fields += `<div class="history-entry-field"><span class="history-entry-label">标题：</span>${escapeHtml(h.title || '')}</div>`;
-                        if (h.category) fields += `<div class="history-entry-field"><span class="history-entry-label">分类：</span>${escapeHtml(h.category)}</div>`;
-                        if (h.price) fields += `<div class="history-entry-field"><span class="history-entry-label">价格：</span>${escapeHtml(h.price)}</div>`;
-                        if (h.location) fields += `<div class="history-entry-field"><span class="history-entry-label">地点：</span>${escapeHtml(h.location)}</div>`;
-                        if (h.contact) fields += `<div class="history-entry-field"><span class="history-entry-label">联系方式：</span>${escapeHtml(h.contact)}</div>`;
-                        fields += `<div class="history-entry-field"><span class="history-entry-label">内容：</span>${linkify(h.content || '')}</div>`;
-                        if (h.images && h.images.length) fields += `<div class="history-entry-field"><span class="history-entry-label">图片：</span>${h.images.length} 张</div>`;
-                        if (h.videos && h.videos.length) fields += `<div class="history-entry-field"><span class="history-entry-label">视频：</span>${h.videos.length} 个</div>`;
-                    } else {
-                        fields += `<div class="history-entry-field">${renderMentions(h.content || '')}</div>`;
-                    }
-                    return `<div class="history-entry">
-                        <div class="history-entry-time">${formatDateTime(h.edited_at)}</div>
-                        ${fields}
-                    </div>`;
-                }).join('');
+                body.innerHTML = entries.map(h =>
+                    `<div class="history-entry"><div class="history-entry-time">${formatDateTime(h.edited_at)}</div></div>`
+                ).join('');
             }
             document.getElementById('historyModal').classList.add('active');
         }
