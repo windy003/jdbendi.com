@@ -446,7 +446,9 @@
                     发布者：<a href="/user/${encodeURIComponent(p.author || '')}" style="color:#667eea;font-weight:600;text-decoration:none;">${escapeHtml(p.author || '匿名')}</a>
                     ${p.author && currentUser && p.author !== currentUser.username ? `<a href="/dm/${encodeURIComponent(p.author)}" style="margin-left:8px;font-size:12px;color:#764ba2;font-weight:600;text-decoration:none;">💬私信</a>` : ''}
                     ${currentUser && p.user_id === currentUser.id ? `<a href="/user_center?edit=${p.id}" style="margin-left:8px;font-size:12px;color:#4CAF50;font-weight:600;text-decoration:none;">✏️编辑</a>` : ''}
-                    <a href="javascript:void(0)" onclick="showPostHistory()" style="margin-left:8px;font-size:12px;color:#667eea;font-weight:600;text-decoration:none;">📜 修改历史记录</a>
+                    ${(p.updated_at || p.edit_count > 0)
+                        ? `<a href="javascript:void(0)" onclick="showPostHistory()" style="margin-left:8px;font-size:12px;color:#667eea;font-weight:600;text-decoration:none;">📜 修改历史记录</a>`
+                        : `<span style="margin-left:8px;font-size:12px;color:#bbb;">未修改过</span>`}
                     &nbsp;·&nbsp; ${postTimeLabel(p)}
                 </div>
                 <div class="post-content">${linkify(p.content)}</div>
@@ -527,7 +529,9 @@
                     <span class="comment-actions">
                         ${currentUser ? `<button class="comment-reply-btn" onclick="setReply(${c.id},'${escapeHtml(c.username||'')}')">回复</button>` : ''}
                         ${canEdit ? `<button class="comment-edit-btn" onclick="startEditComment(${c.id})">修改</button>` : ''}
-                        <button class="history-btn" onclick="showCommentHistory(${c.id})">修改历史记录</button>
+                        ${(c.updated_at || c.edit_count > 0)
+                            ? `<button class="history-btn" onclick="showCommentHistory(${c.id})">修改历史记录</button>`
+                            : `<span style="color:#bbb;font-size:12px;padding:0 4px;">未修改过</span>`}
                         ${canDel ? `<button class="comment-del-btn" onclick="delComment(${c.id})">删除</button>` : ''}
                     </span>
                     <div class="comment-time">${c.updated_at ? '修改时间：' + formatDateTime(c.updated_at) : formatTime(c.timestamp)}</div>
